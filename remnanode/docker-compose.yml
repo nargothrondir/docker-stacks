@@ -38,7 +38,7 @@ services:
     # a rebuilt image would go unannounced; anchored to a tag, it can offer the
     # bump the way it does for every other image here. The publish job prints
     # the digest to paste in.
-    image: ghcr.io/nargothrondir/acme-hook:latest@sha256:281a32ab2167ddc1f3247266b1ae82af2fd8cc8ee64fbfe9669d6a2ce43176c4
+    image: ghcr.io/nargothrondir/acme-hook:latest@sha256:4d52676b51bc599880d3a502c7cb1fffd53311f24f734f2ee4f12e6848a02d92
     container_name: acme-hook
     hostname: acme-hook
     <<: [*common, *logging]
