@@ -1,18 +1,55 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "extends": ["config:recommended"],
+  "extends": [
+    "config:recommended"
+  ],
   "timezone": "UTC",
-  "schedule": ["before 8am on monday"],
-  "labels": ["dependencies"],
+  "schedule": [
+    "before 8am on monday"
+  ],
+  "labels": [
+    "dependencies"
+  ],
   "packageRules": [
     {
       "description": "A remnawave/node major must not reach main on its own. Merging here is the deploy, and two things break at once: the panel runs 2.8 and has to move in step with the nodes, and node 3.x bundles Xray v26.7.28, whose default REALITY minClientVer (26.3.27) refuses Mihomo clients, which report 1.8.2. The upgrade is a planned project, tracked in ansible-playbooks-archive #85 and #176.",
-      "matchPackageNames": ["ghcr.io/remnawave/node"],
-      "matchUpdateTypes": ["major"],
+      "matchPackageNames": [
+        "ghcr.io/remnawave/node"
+      ],
+      "matchUpdateTypes": [
+        "major"
+      ],
       "dependencyDashboardApproval": true,
       "prBodyNotes": [
         "**Do not merge this on its own.** The Remnawave panel must be upgraded in the same step, and the bundled Xray must accept Mihomo clients: set `\"minClientVer\": \"0.0.0\"` in the REALITY profile first, or use a node release on Xray v26.9.8 or later. Test on one node with a Mihomo client before the fleet. See ansible-playbooks-archive #85 and #176."
       ]
+    },
+    {
+      "description": "The custom core is a separately tested candidate; a later digest-pinned compose PR is the deployment.",
+      "matchDatasources": [
+        "github-release-attachments"
+      ],
+      "matchPackageNames": [
+        "Jolymmiles/Xray-core"
+      ],
+      "automerge": false,
+      "prBodyNotes": [
+        "Verify the version and SHA256 pair, CI configuration socket smoke test, upstream changes and security trade-offs. Publish the candidate first; do not deploy it fleet-wide without a canary and operator approval."
+      ]
+    }
+  ],
+  "customManagers": [
+    {
+      "customType": "regex",
+      "managerFilePatterns": [
+        "/(^|/)remnanode/custom-core/Dockerfile$/"
+      ],
+      "matchStrings": [
+        "ARG XRAY_VERSION=(?<currentValue>v\\d+\\.\\d+\\.\\d+-\\d+)\\s+ARG XRAY_SHA256=(?<currentDigest>[a-f0-9]{64})"
+      ],
+      "depNameTemplate": "Jolymmiles/Xray-core",
+      "datasourceTemplate": "github-release-attachments",
+      "versioningTemplate": "regex:^v(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)-(?<build>\\d+)$"
     }
   ]
 }
