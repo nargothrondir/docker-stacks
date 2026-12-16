@@ -5,6 +5,8 @@
 Нода Remnawave + прокси-подложка Angie для reality, TLS-сертификат которой
 Angie выпускает сам через ACME DNS-01 — certbot на хосте не нужен.
 
+Подробные пояснения к Compose и исторические варианты отката: [docker-compose.notes.md](docker-compose.notes.md) (на английском).
+
 ## Развёртывание
 
 Через Dockhand → Stacks → **From Git**, путь `remnanode`, в окружение целевой
