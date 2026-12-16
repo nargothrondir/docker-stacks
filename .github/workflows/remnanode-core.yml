@@ -54,8 +54,15 @@ jobs:
       - name: Publish verified candidate
         run: |
           set -euo pipefail
-          docker tag "$IMAGE:${{ github.sha }}" "$IMAGE:latest"
-          docker push "$IMAGE:${{ github.sha }}"
+          candidate="$IMAGE:${{ github.sha }}"
+          node_version="$(docker image inspect --format '{{ index .Config.Labels "io.github.nargothrondir.remnanode.node.version" }}' "$candidate")"
+          build_version="$(docker image inspect --format '{{ index .Config.Labels "org.opencontainers.image.version" }}' "$candidate")"
+          [[ "$node_version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          [[ "$build_version" =~ ^[0-9]+\.[0-9]+\.[0-9]+-xray[0-9]+\.[0-9]+\.[0-9]+-[0-9]+$ ]]
+          docker tag "$candidate" "$IMAGE:latest"
+          docker push "$candidate"
+          docker push "$IMAGE:$build_version"
+          docker push "$IMAGE:$node_version"
           docker push "$IMAGE:latest"
           echo "Candidate digest (pin only after canary approval):"
           docker buildx imagetools inspect "$IMAGE:${{ github.sha }}" --format '{{.Manifest.Digest}}'
