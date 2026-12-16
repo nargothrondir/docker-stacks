@@ -11,4 +11,7 @@ RUN set -eu; \
     printf '%s  %s\n' "${CORE_SHA256}" /tmp/xray | sha256sum -c -
 
 FROM node-base
+# The base image points at the upstream Node repository; GHCR must link
+# this derived package to the repository that publishes it instead.
+LABEL org.opencontainers.image.source="https://github.com/nargothrondir/docker-stacks"
 COPY --from=verified-core --chmod=0755 /tmp/xray /usr/local/bin/xray
