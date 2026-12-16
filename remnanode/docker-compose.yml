@@ -1,3 +1,4 @@
+# Design notes and rollback procedures: docker-compose.notes.md
 x-common: &common
   ulimits:
     nofile:
@@ -13,31 +14,7 @@ x-logging: &logging
       max-file: 5
 
 services:
-  # Cloudflare DNS-01 hook backend for Angie native ACME (issue #13). Localhost
-  # only; host network so the host-networked Angie reaches it on 127.0.0.1:9001.
-  # CF_API_TOKEN is a Dockhand secret env — never committed.
-  #
-  # Built from remnanode/acme-hook/ by .github/workflows/acme-hook.yml. It used
-  # to be a stock python image with acme-hook.py bind-mounted, which meant this
-  # container — the only one on the node holding a Cloudflare token — also
-  # carried an interpreter, a package manager and a shell. The image now holds
-  # one static binary and the CA certificates it needs.
-  #
-  # ROLLBACK: put back
-  #   image: python:3.14-slim@sha256:ce40764625a4ff50df3548277632e7f96c4e77fe75fa848aae9885476e7df5a4
-  #   volumes: [./acme-hook.py:/acme-hook.py:ro]
-  #   command: python3 /acme-hook.py
-  # and the python healthcheck below. acme-hook.py is kept in this directory for
-  # exactly that, until the Go version has renewed a real certificate.
   acme-hook:
-    # Pinned by digest: the token-holding container must be reproducible across
-    # the fleet, not a rolling tag. The digest is what decides what runs — the
-    # :latest in front of it is never resolved by Docker when a digest follows.
-    #
-    # It is there for Renovate. A bare digest gives the bot nothing to watch, so
-    # a rebuilt image would go unannounced; anchored to a tag, it can offer the
-    # bump the way it does for every other image here. The publish job prints
-    # the digest to paste in.
     image: ghcr.io/nargothrondir/acme-hook:latest@sha256:281a32ab2167ddc1f3247266b1ae82af2fd8cc8ee64fbfe9669d6a2ce43176c4
     container_name: acme-hook
     hostname: acme-hook
@@ -45,33 +22,16 @@ services:
     network_mode: host
     environment:
       - CF_API_TOKEN=${CF_API_TOKEN}
-      # Single source of truth for the domain — set ACME_DOMAIN in Dockhand env.
-      # (When domains are split per node, CF_ZONE = the parent zone, decoupled
-      # from the per-node name — tracked on #21.)
       - CF_ZONE=${ACME_DOMAIN:?ACME_DOMAIN must be set (Dockhand env)}
       - HOOK_PORT=9001
-    # No bind mount and no command: the program IS the image now.
     healthcheck:
-      # The binary probes itself, because a distroless image has no shell and no
-      # interpreter to probe it with. The check deliberately needs no token, so
-      # a missing secret stays a loud startup failure rather than an unhealthy
-      # container.
       test: ["CMD", "/acme-hook", "-healthcheck"]
       interval: 30s
       timeout: 5s
       retries: 3
       start_period: 5s
 
-  # Reality fallback / camouflage proxy. Migrated from nginx:1.28 to Angie.
-  # Listens on the unix socket that xray/reality forwards to (name kept:
-  # /dev/shm/nginx.sock — reality references this path).
   remnawave-angie:
-    #image: docker.angie.software/angie:1.12.0-minimal
-    #image: docker.angie.software/angie:1.12.0
-    # Templated image: renders config via gomplate at startup (input-dir
-    # /etc/angie/templates -> output-dir /etc/angie). Lets the domain come from
-    # ${ACME_DOMAIN} instead of being hardcoded. gomplate uses {{ }} delimiters,
-    # so Angie's own $variables are untouched.
     image: docker.angie.software/angie:1.12.6-templated
     container_name: remnawave-angie
     hostname: remnawave-angie
@@ -81,49 +41,15 @@ services:
       acme-hook:
         condition: service_healthy
     environment:
-      # Read by gomplate to render server_name {{ .Env.NODE_NAME }}.{{ .Env.ACME_DOMAIN }}
-      # — this node's own name (e.g. pl.example.com), so it issues a cert for
-      # itself, not a fleet-wide wildcard. ACME_DOMAIN stays the parent zone.
       - ACME_DOMAIN=${ACME_DOMAIN:?ACME_DOMAIN must be set (Dockhand env)}
       - NODE_NAME=${NODE_NAME:?NODE_NAME must be set (Dockhand env, e.g. pl)}
-      # The secret path of the xHTTP location in angie.conf. Optional on
-      # purpose: empty means this node does not serve xHTTP and the location
-      # is not rendered. Set per node from OpenBao by dockhand-stack.yml.
       - XHTTP_PATH=${XHTTP_PATH:-}
-      # How Angie reaches the xHTTP inbound: grpc (grpc_pass, the default) or
-      # http (proxy_pass, unbuffered). Per node, for comparing the two; set by
-      # dockhand-stack.yml when asked (xhttp_upstream). See angie.conf.
       - XHTTP_UPSTREAM=${XHTTP_UPSTREAM:-grpc}
-      # Dynamic modules the image's own main-config template loads
-      # (/etc/angie/templates/angie.conf: load_module lines gated on this
-      # list). headers-more lets angie.conf set the Server header — see
-      # README "1. Server identity". Same for every node, so not a Dockhand
-      # variable; CI reads this line too.
       - ANGIE_LOAD_MODULES=headers-more
     volumes:
-      # Mounted into the templates INPUT dir; gomplate renders it to
-      # /etc/angie/http.d/default.conf (which the main config includes).
       - ./angie.conf:/etc/angie/templates/http.d/default.conf:ro
-      # TLS now comes entirely from Angie native ACME (issue #13) — the certbot
-      # file bind-mounts are gone. ACME state (account key + issued certs) lives
-      # at the image's built-in path; external volume so redeploys don't
-      # re-issue. certbot on the host can be disabled after one clean renewal.
       - angie-acme:/var/lib/angie/acme
       - /dev/shm:/dev/shm:rw
-      # Reality camouflage (#57): self-contained decoy sites (distillium/
-      # sni-templates) bundled in the stack, replacing the host /var/www/html
-      # bind-mount. Each node picks its own site via the CAMO_SITE env so the
-      # fleet isn't fingerprintable by an identical page. The provisioning
-      # pipeline assigns one per node (dockhand-stack.yml in ansible-playbooks)
-      # and never overwrites a value already there, so it can still be chosen by
-      # hand in Dockhand: 10gag / downloader / speedtest / converter / YouTube /
-      # filecloud / games-site / modmanager / convertit / 503-1 / 503-2.
-      # The default below therefore applies only to a stack deployed OUTSIDE
-      # that pipeline — which is why every node served the same page until it
-      # existed.
-      # Long-form bind with create_host_path: false so a mistyped CAMO_SITE
-      # errors at deploy instead of silently mounting an empty dir (which would
-      # break the camouflage page and fingerprint the node).
       - type: bind
         source: ./www/${CAMO_SITE:-converter}
         target: /var/www/html
@@ -142,29 +68,13 @@ services:
       - NET_ADMIN
     environment:
       - NODE_PORT=2222
-      # Native Node custom-core loader. CI verifies the pinned checksum below;
-      # upstream init-env does not verify it at container startup.
       - CUSTOM_CORE_URL=https://github.com/Jolymmiles/Xray-core/releases/download/v26.11.10-1249/Xray-linux-64
       # custom-core-sha256: ece0cc805e063729a9a0fd3ee5e65b4a00c8e803daf5d1aed3fba7ea44d31ed3
-      # Secret — NOT stored in git. Provide via Dockhand secret env (or .env).
       - SECRET_KEY=${SECRET_KEY}
     volumes:
       - /dev/shm:/dev/shm:rw
-      # Hysteria2 needs real TLS for this node's own name, and Angie already
-      # holds exactly that certificate: the ACME client above issues and renews
-      # it into this volume (<client>/certificate.pem + private.key). Read-only;
-      # Xray re-reads the files every hour (transport/internet/tls/config.go,
-      # v26.6.27), so a renewal needs no restart.
-      #
-      # The mount point must NOT exist inside the panel container: when the
-      # panel builds a node's config it inlines any certificateFile/keyFile it
-      # finds on ITS OWN filesystem — private key included — and only passes
-      # a path through when the file is missing there. /etc/xray-tls keeps the
-      # key on the node. Unused until a profile carries a Hysteria2 inbound
-      # (ansible-playbooks enable-hysteria2.yml).
       - angie-acme:/etc/xray-tls:ro
 
 volumes:
-  # Create once per host: docker volume create angie-acme
   angie-acme:
     external: true
