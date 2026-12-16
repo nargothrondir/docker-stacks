@@ -1,0 +1,61 @@
+---
+# Candidate builds do not deploy or change the production Compose image.
+name: remnanode-core
+
+on:
+  pull_request:
+    paths:
+      - 'remnanode/custom-core/**'
+      - '.github/workflows/remnanode-core.yml'
+      - 'renovate.json'
+  push:
+    branches: [main]
+    paths:
+      - 'remnanode/custom-core/**'
+      - '.github/workflows/remnanode-core.yml'
+
+permissions:
+  contents: read
+
+env:
+  IMAGE: ghcr.io/${{ github.repository_owner }}/remnanode-core
+
+jobs:
+  verify:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Build and verify candidate
+        run: bash remnanode/custom-core/ci.sh remnanode-core:ci
+
+  publish:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: Check out
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Build and verify before publishing
+        run: bash remnanode/custom-core/ci.sh "$IMAGE:${{ github.sha }}"
+      - name: Log in to GHCR
+        uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Publish verified candidate
+        run: |
+          set -euo pipefail
+          docker tag "$IMAGE:${{ github.sha }}" "$IMAGE:latest"
+          docker push "$IMAGE:${{ github.sha }}"
+          docker push "$IMAGE:latest"
+          echo "Candidate digest (pin only after canary approval):"
+          docker buildx imagetools inspect "$IMAGE:${{ github.sha }}" --format '{{.Manifest.Digest}}'
