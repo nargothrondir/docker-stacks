@@ -401,37 +401,43 @@ fork under our own account is worth having as a stable reference.
 - Remaining hardening: the Cloudflare token is still zone-wide. Narrowing it
   via acme-dns delegation is tracked in issue #25.
 
-## Experimental custom Xray image
+## Native custom Xray (Remnawave Node 2.8.0)
 
-The `custom-core/` build uses the Node 2.8.0 image and replaces only
-`/usr/local/bin/xray` with a pinned Jolymmiles/Xray-core release asset for
-Linux amd64. It leaves the Node API, S6 services, and bundled data files
-unchanged. Each new image is a candidate, not an automatic deployment:
-Compose keeps its existing image digest until a separate, explicitly approved
-promotion.
+Production uses the official `ghcr.io/remnawave/node:2.8.0` image and its
+built-in `CUSTOM_CORE_URL` environment variable in Compose. The versioned URL
+points to the Jolymmiles Linux amd64 release. The Node startup script downloads
+and replaces the bundled Xray executable itself. No separate production image
+build or host-side installer is needed.
 
-Renovate tracks the core release and its SHA256 together. CI independently
-matches the GitHub asset digest, verifies the downloaded bytes and the
-installed binary, and exercises the Node-style abstract Unix socket config
-loader with a synthetic config. This is not a runtime compatibility or
-security audit. A checksum verifies artifact integrity, not trustworthiness.
+Renovate tracks the URL's release and adjacent `custom-core-sha256` comment
+together. The `remnanode-core` CI workflow checks that the pinned SHA256
+matches GitHub's release asset digest, then runs the official startup script
+inside an isolated container, checks the installed binary and runs a synthetic
+abstract Unix socket configuration smoke test. Updates require review; do not
+merge a core update without testing on a canary node.
 
-PRs build and test without publishing; approved merges publish a candidate
-to `ghcr.io/nargothrondir/remnanode-core` with four tags:
+**Important:** Node 2.8.0 does not verify the SHA256 at startup. The comment is
+only a CI pin, not an environment variable. The native loader downloads on
+every container start and needs network access to GitHub; if downloading fails,
+the init script reports an error. CI checks the artifact at test time, not on
+each production download. A checksum is not a security audit of the fork.
 
-- `2.8.0` — Node runtime version (moves as compatible core updates publish).
-- `2.8.0-xray26.11.10-1249` — Node and Xray release versions together.
-- Git commit SHA — source revision for the build.
-- `latest` — most recent published candidate.
+### Optional digest-pinned fallback
 
-Versions come directly from the Dockerfile pins. CI also checks the OCI version,
-revision and base-image labels, plus separate Node version, Xray version and
-Xray SHA256 labels. Tags are aliases, not immutable deployment identifiers.
-Docker may show only the digest in Dockhand after a digest-pinned pull; a
-local tag can be added to that exact image without recreating the container.
-Nothing in production follows those tags alone. Before deploying, verify all
-node architectures, then test REALITY, xHTTP, Hysteria2, node API/stats and
-rollback on one deliberately selected node. Pin the verified manifest digest
-in a separate Compose PR only after operator approval. Roll back to the
-previous known-good image reference if the canary fails. Do not enable
-`CUSTOM_CORE_URL`: it would replace the verified image binary at startup.
+The previous derived image is retained in GHCR, together with its build files
+in `custom-core/`. The `remnanode-core` workflow can still be run manually
+from `main` to build and publish a verified candidate, but ordinary changes no
+longer publish custom images. Its version and hash pins are separate from the
+native production URL and should be reviewed before an on-demand rebuild.
+
+To roll back, restore the former image reference and remove `CUSTOM_CORE_URL`
+(including its checksum comment) from the node's Compose environment:
+
+```yaml
+image: ghcr.io/nargothrondir/remnanode-core:2.8.0-xray26.11.10-1249@sha256:869e5b30b71e73affcaa182a26293423d33fe363aa9513146de86379644cc152
+```
+
+Removing `CUSTOM_CORE_URL` while keeping the official image instead restores
+the stock bundled Xray on container recreation. Before fleet rollout, verify
+REALITY, xHTTP, Hysteria2, node API/stats and the actual binary checksum on a
+selected node. Never enable `CUSTOM_CORE_URL` with the verified fallback image.

@@ -133,7 +133,7 @@ services:
     command: sh -c 'rm -f /dev/shm/nginx.sock && exec angie -g "daemon off;"'
 
   remnanode:
-    image: ghcr.io/nargothrondir/remnanode-core:2.8.0-xray26.11.10-1249@sha256:869e5b30b71e73affcaa182a26293423d33fe363aa9513146de86379644cc152
+    image: ghcr.io/remnawave/node:2.8.0
     container_name: remnanode
     hostname: remnanode
     <<: [*common, *logging]
@@ -142,6 +142,10 @@ services:
       - NET_ADMIN
     environment:
       - NODE_PORT=2222
+      # Native Node custom-core loader. CI verifies the pinned checksum below;
+      # upstream init-env does not verify it at container startup.
+      - CUSTOM_CORE_URL=https://github.com/Jolymmiles/Xray-core/releases/download/v26.11.10-1249/Xray-linux-64
+      # custom-core-sha256: ece0cc805e063729a9a0fd3ee5e65b4a00c8e803daf5d1aed3fba7ea44d31ed3
       # Secret — NOT stored in git. Provide via Dockhand secret env (or .env).
       - SECRET_KEY=${SECRET_KEY}
     volumes:

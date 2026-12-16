@@ -15,7 +15,7 @@
       ]
     },
     {
-      "description": "The custom core is a separately tested candidate; a later digest-pinned compose PR is the deployment.",
+      "description": "Native custom Xray release changes go directly to the deployed Compose configuration; require manual review and CI integrity/compatibility checks.",
       "matchDatasources": [
         "github-release-attachments"
       ],
@@ -24,7 +24,7 @@
       ],
       "automerge": false,
       "prBodyNotes": [
-        "Verify the version and SHA256 pair, CI configuration socket smoke test, upstream changes and security trade-offs. Publish the candidate first; do not deploy it fleet-wide without a canary and operator approval."
+        "Verify the version and SHA256 pair in Compose, the native loader and configuration socket smoke test, upstream changes and security trade-offs. Remnawave does not verify the digest at container startup. Test on a canary node before fleet deployment."
       ]
     }
   ],
@@ -32,10 +32,10 @@
     {
       "customType": "regex",
       "managerFilePatterns": [
-        "/(^|/)remnanode/custom-core/Dockerfile$/"
+        "/(^|/)remnanode/docker-compose\\.yml$/"
       ],
       "matchStrings": [
-        "ARG CORE_VERSION=(?<currentValue>v\\d+\\.\\d+\\.\\d+-\\d+)\\s+ARG CORE_SHA256=(?<currentDigest>[a-f0-9]{64})"
+        "CUSTOM_CORE_URL=https://github\\.com/Jolymmiles/Xray-core/releases/download/(?<currentValue>v\\d+\\.\\d+\\.\\d+-\\d+)/Xray-linux-64\\s+# custom-core-sha256: (?<currentDigest>[a-f0-9]{64})"
       ],
       "depNameTemplate": "Jolymmiles/Xray-core",
       "datasourceTemplate": "github-release-attachments",
