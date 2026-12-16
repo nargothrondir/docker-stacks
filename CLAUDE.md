@@ -24,11 +24,13 @@ mandatory scope (§9 — here the scope is the stack name, e.g.
 `feat(remnanode): …`), and diff discipline (§4).
 
 **One difference from the main spec:** a merge affecting a deployed stack
-is a deploy (§1 below) and requires the user's explicit decision. The only
-standing exception is the Renovate allowlist for ACME Hook Go toolchain and
-linter minor/patch updates: Renovate may merge their PRs after successful CI
-on the current base. These updates may publish a new image, but any change
-to a deployed image tag or digest still requires manual approval.
+is a deploy (§1 below) and requires the user's explicit decision unless it
+matches the owner's Renovate allowlist: CI action and reusable workflow
+minor/patch updates, grouped ACME Hook Go toolchain and linter minor/patch
+updates, and patch releases of the remnanode Angie image. Renovate may merge
+these PRs only after successful CI on the current base. All other deployed
+image tag or digest changes (including ACME Hook and Semaphore), custom Xray
+updates and major upgrades still require manual approval.
 
 **Issues live in the private archive repository, not here.** This repository
 became public from a history-free snapshot; the backlog stayed behind because

@@ -77,6 +77,42 @@
       ],
       "automerge": true,
       "rebaseWhen": "behind-base-branch"
+    },
+    {
+      "description": "Allow tested minor/patch updates to GitHub Actions and reusable workflows; do not match runtime versions passed through with: or container images.",
+      "matchManagers": [
+        "github-actions"
+      ],
+      "matchDepTypes": [
+        "action",
+        "workflow"
+      ],
+      "matchFileNames": [
+        ".github/workflows/**"
+      ],
+      "matchUpdateTypes": [
+        "minor",
+        "patch"
+      ],
+      "automerge": true,
+      "rebaseWhen": "behind-base-branch"
+    },
+    {
+      "description": "Allow only patch releases of the Remnawave Angie templated image; CI renders and checks the stack's own configuration using the proposed image.",
+      "matchManagers": [
+        "docker-compose"
+      ],
+      "matchDepNames": [
+        "docker.angie.software/angie"
+      ],
+      "matchFileNames": [
+        "remnanode/docker-compose.yml"
+      ],
+      "matchUpdateTypes": [
+        "patch"
+      ],
+      "automerge": true,
+      "rebaseWhen": "behind-base-branch"
     }
   ],
   "customManagers": [
