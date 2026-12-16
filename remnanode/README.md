@@ -5,6 +5,8 @@
 Remnawave node + an Angie reality-fallback proxy, with its TLS certificate
 issued by Angie itself over ACME DNS-01 — no certbot on the host.
 
+Compose design decisions and historical rollback procedures: [docker-compose.notes.md](docker-compose.notes.md).
+
 ## Deploy
 
 Via Dockhand → Stacks → **From Git**, path `remnanode`, into the target node's
@@ -400,3 +402,44 @@ fork under our own account is worth having as a stable reference.
   admin surfaces stay private by default.
 - Remaining hardening: the Cloudflare token is still zone-wide. Narrowing it
   via acme-dns delegation is tracked in issue #25.
+
+## Native custom Xray (Remnawave Node 2.8.0)
+
+Production uses the official `ghcr.io/remnawave/node:2.8.0` image and its
+built-in `CUSTOM_CORE_URL` environment variable in Compose. The versioned URL
+points to the Jolymmiles Linux amd64 release. The Node startup script downloads
+and replaces the bundled Xray executable itself. No separate production image
+build or host-side installer is needed.
+
+Renovate tracks the URL's release and adjacent `custom-core-sha256` comment
+together. The `remnanode-core` CI workflow checks that the pinned SHA256
+matches GitHub's release asset digest, then runs the official startup script
+inside an isolated container, checks the installed binary and runs a synthetic
+abstract Unix socket configuration smoke test. Updates require review; do not
+merge a core update without testing on a canary node.
+
+**Important:** Node 2.8.0 does not verify the SHA256 at startup. The comment is
+only a CI pin, not an environment variable. The native loader downloads on
+every container start and needs network access to GitHub; if downloading fails,
+the init script reports an error. CI checks the artifact at test time, not on
+each production download. A checksum is not a security audit of the fork.
+
+### Optional digest-pinned fallback
+
+The previous derived image is retained in GHCR, together with its build files
+in `custom-core/`. The `remnanode-core` workflow can still be run manually
+from `main` to build and publish a verified candidate, but ordinary changes no
+longer publish custom images. Its version and hash pins are separate from the
+native production URL and should be reviewed before an on-demand rebuild.
+
+To roll back, restore the former image reference and remove `CUSTOM_CORE_URL`
+(including its checksum comment) from the node's Compose environment:
+
+```yaml
+image: ghcr.io/nargothrondir/remnanode-core:2.8.0-xray26.11.10-1249@sha256:869e5b30b71e73affcaa182a26293423d33fe363aa9513146de86379644cc152
+```
+
+Removing `CUSTOM_CORE_URL` while keeping the official image instead restores
+the stock bundled Xray on container recreation. Before fleet rollout, verify
+REALITY, xHTTP, Hysteria2, node API/stats and the actual binary checksum on a
+selected node. Never enable `CUSTOM_CORE_URL` with the verified fallback image.
