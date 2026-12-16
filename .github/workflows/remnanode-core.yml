@@ -1,18 +1,23 @@
 ---
-# Candidate builds do not deploy or change the production Compose image.
+# Verify the official Node's native custom-core loader; keep the derived image
+# build available on demand, not in the normal production update path.
 name: remnanode-core
 
 on:
   pull_request:
     paths:
-      - 'remnanode/custom-core/**'
+      - 'remnanode/docker-compose.yml'
+      - 'remnanode/custom-core/smoke-test.js'
       - '.github/workflows/remnanode-core.yml'
       - 'renovate.json'
   push:
     branches: [main]
     paths:
-      - 'remnanode/custom-core/**'
+      - 'remnanode/docker-compose.yml'
+      - 'remnanode/custom-core/smoke-test.js'
       - '.github/workflows/remnanode-core.yml'
+      - 'renovate.json'
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -22,18 +27,52 @@ env:
 
 jobs:
   verify:
-    if: github.event_name == 'pull_request'
+    if: github.event_name != 'workflow_dispatch'
     runs-on: ubuntu-latest
     steps:
       - name: Check out
         uses: actions/checkout@v7
         with:
           persist-credentials: false
-      - name: Build and verify candidate
-        run: bash remnanode/custom-core/ci.sh remnanode-core:ci
+      - name: Verify native loader and pinned Xray release
+        env:
+          SECRET_KEY: dummy
+          ACME_DOMAIN: dummy
+          NODE_NAME: dummy
+        run: |
+          set -euo pipefail
+          compose=remnanode/docker-compose.yml
+          node="$(docker compose -f "$compose" config --format json | jq -ce '.services.remnanode')"
+          image="$(jq -er '.image' <<< "$node")"
+          url="$(jq -r '.environment.CUSTOM_CORE_URL // empty' <<< "$node")"
+          if [[ -z "$url" ]]; then
+            echo 'Native custom-core loader not configured; skipping.'
+            exit 0
+          fi
+          [[ "$image" =~ ^ghcr\.io/remnawave/node:[0-9]+\.[0-9]+\.[0-9]+(@sha256:[a-f0-9]{64})?$ ]]
+          [[ "$url" =~ ^https://github\.com/Jolymmiles/Xray-core/releases/download/(v[0-9]+\.[0-9]+\.[0-9]+-[0-9]+)/Xray-linux-64$ ]]
+          version="${BASH_REMATCH[1]}"
+          checksum="$(sed -n 's/^[[:space:]]*# custom-core-sha256: //p' "$compose")"
+          [[ "$checksum" =~ ^[a-f0-9]{64}$ ]]
+          expected="$(curl --fail --silent --show-error --location --retry 3 \
+            "https://api.github.com/repos/Jolymmiles/Xray-core/releases/tags/$version" | \
+            jq -er '[.assets[] | select(.name == "Xray-linux-64") | .digest] | if length == 1 then .[0] else error("Expected one binary asset") end')"
+          test "$expected" = "sha256:$checksum"
+
+          # Exercise the unmodified Node init script with its actual URL.
+          # No node credentials, host network, host privileges or writable mounts.
+          # A runtime download is not checksum-enforced by the upstream script.
+          docker run --rm --cap-drop ALL --security-opt no-new-privileges \
+            --env CUSTOM_CORE_URL="$url" --env EXPECTED_SHA256="$checksum" \
+            --mount "type=bind,source=$PWD/remnanode/custom-core/smoke-test.js,target=/tmp/smoke-test.js,readonly" \
+            --entrypoint /bin/sh "$image" -ec '
+              sh /etc/s6-overlay/scripts/init-env.sh
+              printf "%s  %s\n" "$EXPECTED_SHA256" /usr/local/bin/rw-core | sha256sum -c -
+              node /tmp/smoke-test.js
+            '
 
   publish:
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
       contents: read
