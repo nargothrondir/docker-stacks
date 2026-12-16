@@ -400,3 +400,26 @@ fork under our own account is worth having as a stable reference.
   admin surfaces stay private by default.
 - Remaining hardening: the Cloudflare token is still zone-wide. Narrowing it
   via acme-dns delegation is tracked in issue #25.
+
+## Experimental custom Xray image
+
+The `custom-core/` build uses the Node 2.8.0 image and replaces only
+`/usr/local/bin/xray` with a pinned Jolymmiles/Xray-core release asset for
+Linux amd64. It leaves the Node API, S6 services, and bundled data files
+unchanged. The image is a candidate, not a deployed stack: Compose remains
+on the stock image until a separate, explicitly approved digest change.
+
+Renovate tracks the core release and its SHA256 together. CI independently
+matches the GitHub asset digest, verifies the downloaded bytes and the
+installed binary, and exercises the Node-style abstract Unix socket config
+loader with a synthetic config. This is not a runtime compatibility or
+security audit. A checksum verifies artifact integrity, not trustworthiness.
+
+PRs build and test without publishing; approved merges publish a candidate
+to `ghcr.io/nargothrondir/remnanode-core` with a commit tag and `latest`.
+Nothing in production follows those tags alone. Before deploying, verify all
+node architectures, then test REALITY, xHTTP, Hysteria2, node API/stats and
+rollback on one deliberately selected node. Pin the verified manifest digest
+in a separate Compose PR only after operator approval. Roll back to the
+previous pinned stock image if the canary fails. Do not enable
+`CUSTOM_CORE_URL`: it would replace the verified image binary at startup.
