@@ -406,8 +406,9 @@ fork under our own account is worth having as a stable reference.
 The `custom-core/` build uses the Node 2.8.0 image and replaces only
 `/usr/local/bin/xray` with a pinned Jolymmiles/Xray-core release asset for
 Linux amd64. It leaves the Node API, S6 services, and bundled data files
-unchanged. The image is a candidate, not a deployed stack: Compose remains
-on the stock image until a separate, explicitly approved digest change.
+unchanged. Each new image is a candidate, not an automatic deployment:
+Compose keeps its existing image digest until a separate, explicitly approved
+promotion.
 
 Renovate tracks the core release and its SHA256 together. CI independently
 matches the GitHub asset digest, verifies the downloaded bytes and the
@@ -416,10 +417,21 @@ loader with a synthetic config. This is not a runtime compatibility or
 security audit. A checksum verifies artifact integrity, not trustworthiness.
 
 PRs build and test without publishing; approved merges publish a candidate
-to `ghcr.io/nargothrondir/remnanode-core` with a commit tag and `latest`.
+to `ghcr.io/nargothrondir/remnanode-core` with four tags:
+
+- `2.8.0` — Node runtime version (moves as compatible core updates publish).
+- `2.8.0-xray26.11.10-1249` — Node and Xray release versions together.
+- Git commit SHA — source revision for the build.
+- `latest` — most recent published candidate.
+
+Versions come directly from the Dockerfile pins. CI also checks the OCI version,
+revision and base-image labels, plus separate Node version, Xray version and
+Xray SHA256 labels. Tags are aliases, not immutable deployment identifiers.
+Docker may show only the digest in Dockhand after a digest-pinned pull; a
+local tag can be added to that exact image without recreating the container.
 Nothing in production follows those tags alone. Before deploying, verify all
 node architectures, then test REALITY, xHTTP, Hysteria2, node API/stats and
 rollback on one deliberately selected node. Pin the verified manifest digest
 in a separate Compose PR only after operator approval. Roll back to the
-previous pinned stock image if the canary fails. Do not enable
+previous known-good image reference if the canary fails. Do not enable
 `CUSTOM_CORE_URL`: it would replace the verified image binary at startup.
