@@ -67,6 +67,16 @@ done <<< "$(find remnanode/www -mindepth 2 -type f 2>/dev/null \
             | grep -viE '\.(html|css|js|png|jpe?g|webp|svg|ico|webmanifest)$' || true)"
 [ "$bad" = 0 ] && ok "decoy directories contain only web assets"
 
+# --- 4. CI and Docker must test and build with the same Go toolchain ---------
+head_ "acme-hook: CI and Docker builder use the same pinned Go version"
+ci_go=$(sed -nE "s/^[[:space:]]*go-version: '([0-9]+\.[0-9]+\.[0-9]+)'[[:space:]]*$/\1/p" .github/workflows/acme-hook.yml)
+docker_go=$(sed -nE 's/^FROM golang:([0-9]+\.[0-9]+\.[0-9]+)-alpine(@sha256:[a-f0-9]{64})? AS build[[:space:]]*$/\1/p' remnanode/acme-hook/Dockerfile)
+if [[ "$ci_go" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ && "$ci_go" == "$docker_go" ]]; then
+  ok "both toolchains use Go $ci_go"
+else
+  err "acme-hook Go pins must match (CI: '$ci_go', Docker: '$docker_go')"
+fi
+
 # --- verdict ----------------------------------------------------------------
 echo
 if [ "$FAILED" -gt 0 ]; then

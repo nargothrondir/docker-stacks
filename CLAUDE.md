@@ -23,10 +23,12 @@ artifacts and paired bilingual READMEs (§1), Conventional Commits with a
 mandatory scope (§9 — here the scope is the stack name, e.g.
 `feat(remnanode): …`), and diff discipline (§4).
 
-**One difference from the main spec, and it is absolute here:** a merge to
-`main` is a deploy (§1 below). The main spec lets an agent merge its own
-green pull request as part of being done; in this repository merging is
-always a stop — the user decides, every time.
+**One difference from the main spec:** a merge affecting a deployed stack
+is a deploy (§1 below) and requires the user's explicit decision. The only
+standing exception is the Renovate allowlist for ACME Hook Go toolchain and
+linter minor/patch updates: Renovate may merge their PRs after successful CI
+on the current base. These updates may publish a new image, but any change
+to a deployed image tag or digest still requires manual approval.
 
 **Issues live in the private archive repository, not here.** This repository
 became public from a history-free snapshot; the backlog stayed behind because
