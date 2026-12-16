@@ -39,6 +39,8 @@ jobs:
           SECRET_KEY: dummy
           ACME_DOMAIN: dummy
           NODE_NAME: dummy
+          CF_API_TOKEN: dummy
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
           compose=remnanode/docker-compose.yml
@@ -55,6 +57,8 @@ jobs:
           checksum="$(sed -n 's/^[[:space:]]*# custom-core-sha256: //p' "$compose")"
           [[ "$checksum" =~ ^[a-f0-9]{64}$ ]]
           expected="$(curl --fail --silent --show-error --location --retry 3 \
+            --header "Authorization: Bearer $GH_TOKEN" \
+            --header "Accept: application/vnd.github+json" \
             "https://api.github.com/repos/Jolymmiles/Xray-core/releases/tags/$version" | \
             jq -er '[.assets[] | select(.name == "Xray-linux-64") | .digest] | if length == 1 then .[0] else error("Expected one binary asset") end')"
           test "$expected" = "sha256:$checksum"
