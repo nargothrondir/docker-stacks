@@ -20,6 +20,12 @@ test "$expected" = "sha256:$checksum" || {
 
 docker build --pull --platform linux/amd64 --tag "$image" "$dir"
 
+source="$(docker image inspect --format '{{ index .Config.Labels "org.opencontainers.image.source" }}' "$image")"
+test "$source" = "https://github.com/nargothrondir/docker-stacks" || {
+  echo "Image must link to the publishing repository" >&2
+  exit 1
+}
+
 # No live credentials, host network, or writable filesystem during tests.
 sandbox=(--rm --network none --read-only --cap-drop ALL
          --security-opt no-new-privileges --user 65534:65534)
