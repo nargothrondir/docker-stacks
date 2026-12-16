@@ -32,7 +32,7 @@ services:
       start_period: 5s
 
   remnawave-angie:
-    image: docker.angie.software/angie:1.12.6-templated
+    image: docker.angie.software/angie:1.12.7-templated
     container_name: remnawave-angie
     hostname: remnawave-angie
     <<: [*common, *logging]
