@@ -10,7 +10,7 @@
 # roles/semaphore in ansible-playbooks remains the disaster-recovery path.
 services:
   semaphore:
-    image: semaphoreui/semaphore:v2.20.24
+    image: semaphoreui/semaphore:v2.20.26
     container_name: semaphore
     restart: unless-stopped
     ports:
