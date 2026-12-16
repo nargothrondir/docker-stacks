@@ -133,7 +133,7 @@ services:
     command: sh -c 'rm -f /dev/shm/nginx.sock && exec angie -g "daemon off;"'
 
   remnanode:
-    image: ghcr.io/remnawave/node:2.8.0
+    image: ghcr.io/nargothrondir/remnanode-core:latest@sha256:8ef86dde1c42e5566f2afafe242ec0d169bb66a58192f1d07dcf3e49d9f6cb44
     container_name: remnanode
     hostname: remnanode
     <<: [*common, *logging]
