@@ -1,14 +1,24 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "extends": ["config:recommended"],
+  "extends": [
+    "config:recommended"
+  ],
   "timezone": "UTC",
-  "schedule": ["before 8am on monday"],
-  "labels": ["dependencies"],
+  "schedule": [
+    "before 8am on monday"
+  ],
+  "labels": [
+    "dependencies"
+  ],
   "packageRules": [
     {
       "description": "A remnawave/node major must not reach main on its own. Merging here is the deploy, and two things break at once: the panel runs 2.8 and has to move in step with the nodes, and node 3.x bundles Xray v26.7.28, whose default REALITY minClientVer (26.3.27) refuses Mihomo clients, which report 1.8.2. The upgrade is a planned project, tracked in ansible-playbooks-archive #85 and #176.",
-      "matchPackageNames": ["ghcr.io/remnawave/node"],
-      "matchUpdateTypes": ["major"],
+      "matchPackageNames": [
+        "ghcr.io/remnawave/node"
+      ],
+      "matchUpdateTypes": [
+        "major"
+      ],
       "dependencyDashboardApproval": true,
       "prBodyNotes": [
         "**Do not merge this on its own.** The Remnawave panel must be upgraded in the same step, and the bundled Xray must accept Mihomo clients: set `\"minClientVer\": \"0.0.0\"` in the REALITY profile first, or use a node release on Xray v26.9.8 or later. Test on one node with a Mihomo client before the fleet. See ansible-playbooks-archive #85 and #176."
@@ -26,6 +36,47 @@
       "prBodyNotes": [
         "Verify the version and SHA256 pair in Compose, the native loader and configuration socket smoke test, upstream changes and security trade-offs. Remnawave does not verify the digest at container startup. Test on a canary node before fleet deployment."
       ]
+    },
+    {
+      "description": "Keep the ACME Hook test and Docker builder toolchains in lockstep. Wait for both updates; only merge after CI on current main.",
+      "matchManagers": [
+        "github-actions",
+        "dockerfile"
+      ],
+      "matchDepNames": [
+        "go",
+        "golang"
+      ],
+      "matchFileNames": [
+        ".github/workflows/acme-hook.yml",
+        "remnanode/acme-hook/Dockerfile"
+      ],
+      "matchUpdateTypes": [
+        "minor",
+        "patch"
+      ],
+      "groupName": "ACME Hook Go toolchain",
+      "minimumGroupSize": 2,
+      "automerge": true,
+      "rebaseWhen": "behind-base-branch"
+    },
+    {
+      "description": "Allow tested linter updates; this does not change the deployed image reference.",
+      "matchManagers": [
+        "github-actions"
+      ],
+      "matchDepNames": [
+        "golangci/golangci-lint"
+      ],
+      "matchFileNames": [
+        ".github/workflows/acme-hook.yml"
+      ],
+      "matchUpdateTypes": [
+        "minor",
+        "patch"
+      ],
+      "automerge": true,
+      "rebaseWhen": "behind-base-branch"
     }
   ],
   "customManagers": [
@@ -41,5 +92,9 @@
       "datasourceTemplate": "github-release-attachments",
       "versioningTemplate": "regex:^v(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)-(?<build>\\d+)$"
     }
-  ]
+  ],
+  "automerge": false,
+  "automergeType": "pr",
+  "platformAutomerge": false,
+  "ignoreTests": false
 }
