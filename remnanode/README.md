@@ -5,6 +5,8 @@
 Remnawave node + an Angie reality-fallback proxy, with its TLS certificate
 issued by Angie itself over ACME DNS-01 — no certbot on the host.
 
+Compose design decisions and historical rollback procedures: [docker-compose.notes.md](docker-compose.notes.md).
+
 ## Deploy
 
 Via Dockhand → Stacks → **From Git**, path `remnanode`, into the target node's
