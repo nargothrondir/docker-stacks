@@ -81,7 +81,7 @@ jobs:
       # compiler: the linters read the code, govulncheck reads the vulnerability
       # database, and the tests read the behaviour.
       - name: Lint
-        uses: golangci/golangci-lint-action@v9
+        uses: golangci/golangci-lint-action@v10.0.0
         with:
           version: v2.16.0
           working-directory: remnanode/acme-hook
