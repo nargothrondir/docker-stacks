@@ -15,7 +15,7 @@ x-logging: &logging
 
 services:
   acme-hook:
-    image: ghcr.io/nargothrondir/acme-hook:latest@sha256:e77e068a5d94773c1e172a631f2c6a52e0380abed79a074955c2c2d70df23c81
+    image: ghcr.io/nargothrondir/acme-hook:latest@sha256:44e2bab2474db807c6fce13985848557b928c9e0ff4976abde41136bd47a3e37
     container_name: acme-hook
     hostname: acme-hook
     <<: [*common, *logging]
