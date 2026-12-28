@@ -68,8 +68,8 @@ services:
       - NET_ADMIN
     environment:
       - NODE_PORT=2222
-      - CUSTOM_CORE_URL=https://github.com/Jolymmiles/Xray-core/releases/download/v26.11.10-1249/Xray-linux-64
-      # custom-core-sha256: ece0cc805e063729a9a0fd3ee5e65b4a00c8e803daf5d1aed3fba7ea44d31ed3
+      - CUSTOM_CORE_URL=https://github.com/Jolymmiles/Xray-core/releases/download/v26.12.23-1733/Xray-linux-64
+      # custom-core-sha256: 5d97ca82c381b7386c9ca52acbaf86dfcaca4560a55154fa17b3ed83cc895f0d
       - SECRET_KEY=${SECRET_KEY}
     volumes:
       - /dev/shm:/dev/shm:rw
